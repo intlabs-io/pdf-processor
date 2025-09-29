@@ -1,4 +1,4 @@
-# Restructured Service
+# PDF Service, AKA "Restructured"
 
 A Python-based FastAPI service for processing PDF, DOCX, and PPTX documents with pagination and transformation capabilities using intelligent redaction and exclusion rules.
 
