@@ -1,0 +1,21 @@
+PYTHONPATH=/app/venv/lib/python3.11/site-packages
+
+SENTRY_DSN=""
+SENTRY_ENVIRONMENT="localhost (${USER})"
+
+LOG_LEVEL=WARNING
+ENTITY_RECOGNITION_CLOUD="google" # google, cohere
+
+# Google Drive
+GOOGLE_ID=""
+GOOGLE_DEVELOPER_KEY=""
+GOOGLE_SECRET=""
+GOOGLE_APPLICATION_CREDENTIALS=""
+
+# One Drive
+MICROSOFT_ID=""
+MICROSOFT_TENANT=""
+MICROSOFT_REDIRECT=""
+MICROSOFT_SECRET=""
+
+GOTENBERG_URL="http://gotenberg:3000/forms/libreoffice/convert"

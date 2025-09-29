@@ -1,0 +1,366 @@
+openapi: 3.0.3
+info:
+  title: Restructured API
+  version: 1.0.0
+  description: |
+    REST API for PDF/DOCX/PPTX truncate and transform operations.
+servers:
+  - url: /restructured-api
+paths:
+  /healthz/ready:
+    get:
+      summary: Liveness/Readiness check
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /pdf/truncate:
+    post:
+      summary: Truncate a PDF
+      description: |
+        Truncates a PDF by page range and uploads the result to the specified output storage. Returns the truncated PDF stream.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TruncateRequest'
+      responses:
+        '200':
+          description: Truncated PDF stream
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Page-Count:
+              schema:
+                type: string
+              description: Number of pages after truncation
+        '400': { description: Bad request }
+        '500': { description: Internal error }
+
+  /pdf/transform:
+    post:
+      summary: Transform a PDF
+      description: Applies redaction/exclusion rules to a PDF. If `output` is set, uploads and returns 'Ok'; otherwise streams the transformed PDF.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransformRequest'
+      responses:
+        '200':
+          description: Transformed PDF stream or Ok message
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/json:
+              schema:
+                type: string
+                example: Ok
+        '500': { description: Internal error }
+
+  /docx/truncate:
+    post:
+      summary: Truncate a DOCX (converted to PDF)
+      description: Converts DOCX to PDF (if needed), truncates, uploads, and streams the result.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TruncateRequest'
+      responses:
+        '200':
+          description: Truncated PDF stream
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '500': { description: Internal error }
+
+  /docx/transform:
+    post:
+      summary: Transform a DOCX (converted to PDF)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransformRequest'
+      responses:
+        '200':
+          description: Transformed PDF stream or Ok
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            application/json:
+              schema: { type: string, example: Ok }
+        '500': { description: Internal error }
+
+  /pptx/truncate:
+    post:
+      summary: Truncate a PPTX (converted to PDF)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TruncateRequest'
+      responses:
+        '200':
+          description: Truncated PDF stream
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '500': { description: Internal error }
+
+  /pptx/transform:
+    post:
+      summary: Transform a PPTX (converted to PDF)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransformRequest'
+      responses:
+        '200':
+          description: Transformed PDF stream or Ok
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            application/json:
+              schema: { type: string, example: Ok }
+        '500': { description: Internal error }
+
+components:
+  schemas:
+    StorageType:
+      type: string
+      enum: [S3, FILE, GOOGLEDRIVE, ONEDRIVE]
+    DataType:
+      type: string
+      enum: [PDF, DOCX, PPTX]
+    GoogleDriveReference:
+      type: object
+      properties:
+        id: { type: string }
+        url: { type: string }
+        name: { type: string }
+        type: { type: string }
+        iconUrl: { type: string }
+        embedUrl: { type: string }
+        mimeType: { type: string }
+        serviceId: { type: string }
+        sizeBytes: { type: integer }
+        description: { type: string }
+        lastEditedUtc: { type: integer }
+      required: [id, url, name]
+    OneDriveReference:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+      required: [id, name]
+    S3Reference:
+      type: object
+      properties:
+        bucket: { type: string }
+        prefix: { type: string }
+        region: { type: string }
+      required: [bucket, prefix, region]
+
+    S3Credential:
+      type: object
+      properties:
+        credentialType: { type: string, enum: [S3, AWS] }
+        secrets:
+          type: object
+          properties:
+            secret: { type: string }
+          required: [secret]
+        resources:
+          type: object
+          properties:
+            id: { type: string }
+          required: [id]
+    GoogleDriveCredential:
+      type: object
+      properties:
+        credentialType: { type: string, enum: [GOOGLEDRIVE] }
+        name: { type: string }
+        secrets:
+          type: object
+          properties:
+            accessToken: { type: string }
+            refreshToken: { type: string }
+          required: [accessToken]
+        resources:
+          type: object
+          properties:
+            expiresAt: { type: integer }
+          required: [expiresAt]
+    OneDriveCredential:
+      type: object
+      properties:
+        credentialType: { type: string, enum: [ONEDRIVE] }
+        name: { type: string }
+        secrets:
+          type: object
+          properties:
+            accessToken: { type: string }
+            refreshToken: { type: string }
+          required: [accessToken]
+        resources:
+          type: object
+          properties:
+            expiresAt: {}
+
+    GoogleDriveSource:
+      type: object
+      properties:
+        storageType: { $ref: '#/components/schemas/StorageType' }
+        dataType: { $ref: '#/components/schemas/DataType' }
+        reference: { $ref: '#/components/schemas/GoogleDriveReference' }
+        credential: { $ref: '#/components/schemas/GoogleDriveCredential' }
+      required: [storageType, dataType, reference, credential]
+    OneDriveSource:
+      type: object
+      properties:
+        storageType: { $ref: '#/components/schemas/StorageType' }
+        dataType: { $ref: '#/components/schemas/DataType' }
+        reference: { $ref: '#/components/schemas/OneDriveReference' }
+        credential: { $ref: '#/components/schemas/OneDriveCredential' }
+      required: [storageType, dataType, reference, credential]
+    S3Source:
+      type: object
+      properties:
+        storageType: { $ref: '#/components/schemas/StorageType' }
+        dataType: { $ref: '#/components/schemas/DataType' }
+        reference: { $ref: '#/components/schemas/S3Reference' }
+        credential: { $ref: '#/components/schemas/S3Credential' }
+      required: [storageType, dataType, reference, credential]
+    Source:
+      oneOf:
+        - $ref: '#/components/schemas/GoogleDriveSource'
+        - $ref: '#/components/schemas/OneDriveSource'
+        - $ref: '#/components/schemas/S3Source'
+
+    PageRange:
+      type: object
+      properties:
+        start: { type: integer, minimum: 0 }
+        end: { type: integer, minimum: 0 }
+    WebhookStatus:
+      type: string
+      enum: [SUCCESS, ERROR]
+    WebhookPayload:
+      type: object
+      properties:
+        msg: { type: string }
+        s3Bucket: { type: string }
+        s3Key: { type: string }
+        userId: { type: string }
+        uuid: { type: string }
+        browserTabID: { type: string }
+        sourceId: { type: string }
+        status: { $ref: '#/components/schemas/WebhookStatus' }
+      required: [msg, s3Bucket, s3Key, userId, uuid, sourceId, status]
+    Webhook:
+      type: object
+      properties:
+        url: { type: string }
+        payload: { $ref: '#/components/schemas/WebhookPayload' }
+        responseToken: { type: string }
+      required: [url, payload, responseToken]
+
+    TruncateRequest:
+      type: object
+      properties:
+        pageRange: { $ref: '#/components/schemas/PageRange' }
+        input: { $ref: '#/components/schemas/Source' }
+        output: { $ref: '#/components/schemas/Source' }
+      required: [input, output]
+    ActionType:
+      type: string
+      enum: [EXCLUDE, REDACT]
+    ActionObject:
+      type: string
+      enum: [PARAGRAPHS, PAGES, WORDS]
+    Action:
+      type: object
+      properties:
+        actionType: { $ref: '#/components/schemas/ActionType' }
+        actionObject: { $ref: '#/components/schemas/ActionObject' }
+    ConditionContainingText:
+      type: object
+      properties:
+        filterActionCondition: { type: string, enum: [CONTAINING] }
+        filterActionContainingObject: { type: string, enum: [TEXT] }
+        text: { type: string }
+    FilterPagesCondition:
+      type: string
+      enum: [IN_PAGES, IN_RANGE]
+    FilterPage:
+      type: object
+      properties:
+        filterPagesCondition: { $ref: '#/components/schemas/FilterPagesCondition' }
+        pages:
+          type: array
+          items: { type: integer }
+    Filter:
+      type: object
+      properties:
+        filterAction:
+          anyOf:
+            - $ref: '#/components/schemas/ConditionContainingText'
+            - type: 'null'
+        filterPage:
+          anyOf:
+            - $ref: '#/components/schemas/FilterPage'
+            - type: 'null'
+    Rule:
+      type: object
+      properties:
+        id: { type: string }
+        filter:
+          anyOf:
+            - $ref: '#/components/schemas/Filter'
+            - type: 'null'
+        action:
+          anyOf:
+            - $ref: '#/components/schemas/Action'
+            - type: 'null'
+    TransformRequest:
+      type: object
+      properties:
+        input: { $ref: '#/components/schemas/Source' }
+        rules:
+          type: array
+          items: { $ref: '#/components/schemas/Rule' }
+        output:
+          anyOf:
+            - $ref: '#/components/schemas/Source'
+            - type: 'null'
+        webhook:
+          anyOf:
+            - $ref: '#/components/schemas/Webhook'
+            - type: 'null'
+      required: [input, rules]
+
+
